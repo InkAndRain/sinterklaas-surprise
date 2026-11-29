@@ -56,6 +56,13 @@ button:focus-visible { outline: 3px solid var(--goud); outline-offset: 3px; }
 .status { color: var(--zacht); font-size: .9rem; line-height: 1.38; min-height: 2lh; margin: .65rem 0; }
 
 .raster { display: grid; grid-template-columns: repeat(var(--kolommen), minmax(0, 1fr)); gap: .27rem; }
+.raster.zoeken {
+  touch-action: none;
+  touch-action: pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 .letter {
   height: 2.3rem;
   padding: 0;

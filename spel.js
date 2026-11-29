@@ -10,7 +10,11 @@ function startSpel(puzzel) {
   const woordenPerPad = new Map(Object.entries(plaatsingen).map(([woord, pad]) => [eindpunten(pad), woord]));
   const gevonden = new Set();
   const zin = SLOTZIN.trim().toUpperCase().replace(/[\s-]+/g, ' ');
+  const zoekInstructie = 'Veeg over de letters van een zoekwoord.';
   let beginvak = null;
+  let selectie = [];
+  let veeg = null;
+  let onderdrukKlik = false;
   let actiefRaadsel = 0;
   let gelezen = 0;
   let focusvak = null;
@@ -59,6 +63,12 @@ function startSpel(puzzel) {
     if (richt) knoppenLetters[index].focus();
   }
 
+  function toonSelectie(pad) {
+    selectie.forEach(vak => knoppenLetters[vak].classList.remove('gekozen'));
+    pad.forEach(vak => knoppenLetters[vak].classList.add('gekozen'));
+    selectie = pad;
+  }
+
   function kiesLetter(index) {
     if (gelezen === slotvakken.length) return;
 
@@ -83,25 +93,29 @@ function startSpel(puzzel) {
 
     if (beginvak === null) {
       beginvak = index;
-      knoppenLetters[index].classList.add('gekozen');
+      toonSelectie([index]);
       status.textContent = 'Tik nu op de andere eindletter van het woord.';
       return;
     }
 
     const eerste = beginvak;
-    knoppenLetters[eerste].classList.remove('gekozen');
     beginvak = null;
+    toonSelectie([]);
     if (eerste === index) {
-      status.textContent = 'Kies de eerste letter van een zoekwoord.';
+      status.textContent = zoekInstructie;
       return;
     }
+    probeerWoord(eerste, index);
+  }
+
+  function probeerWoord(eerste, index) {
     const woord = woordenPerPad.get(eindpunten([eerste, index]));
     if (gevonden.has(woord)) {
       status.textContent = 'Dit woord heb je al gevonden.';
       return;
     }
     if (!woord) {
-      status.textContent = 'Probeer opnieuw. Tik eerst op een beginletter.';
+      status.textContent = 'Probeer opnieuw. Veeg over een zoekwoord.';
       return;
     }
 
@@ -112,13 +126,42 @@ function startSpel(puzzel) {
     }
     if (gevonden.size === aanwijzingen.length) {
       actiefRaadsel = -1;
+      bord.classList.remove('zoeken');
       slot.hidden = false;
       slotzin.textContent = zin.replace(/\S/g, '·');
       status.textContent = 'Tik de overgebleven letters één voor één aan, van links naar rechts en rij voor rij.';
     } else {
-      status.textContent = 'Goed gevonden. Kies de eerste letter van een volgend woord.';
+      status.textContent = 'Goed gevonden. Zoek het volgende woord.';
     }
     toonRaadsels();
+  }
+
+  function rastervakVan(element) {
+    const knop = element?.closest('.letter');
+    return knop ? knoppenLetters.indexOf(knop) : -1;
+  }
+
+  function padTussen(eerste, laatste) {
+    const dx = laatste % breedte - eerste % breedte;
+    const dy = Math.floor(laatste / breedte) - Math.floor(eerste / breedte);
+    if (dx && dy && Math.abs(dx) !== Math.abs(dy)) return [eerste];
+
+    const stap = Math.sign(dy) * breedte + Math.sign(dx);
+    const lengte = Math.max(Math.abs(dx), Math.abs(dy)) + 1;
+    const pad = Array.from({ length: lengte }, (_, i) => eerste + i * stap);
+    return pad.every(vak => knoppenLetters[vak]) ? pad : [eerste];
+  }
+
+  function werkVeegBij(event, vak) {
+    if (!veeg.gesleept) {
+      const verplaatst = Math.hypot(event.clientX - veeg.x, event.clientY - veeg.y);
+      if ((vak < 0 || vak === veeg.begin) && verplaatst < 8) return;
+      veeg.gesleept = true;
+      beginvak = null;
+      status.textContent = 'Laat los op de laatste letter.';
+    }
+    if (vak >= 0) veeg.eind = vak;
+    toonSelectie(padTussen(veeg.begin, veeg.eind));
   }
 
   bord.style.setProperty('--kolommen', breedte);
@@ -136,10 +179,62 @@ function startSpel(puzzel) {
     knop.textContent = letter;
     knop.setAttribute('aria-label', `${letter}, rij ${Math.floor(index / breedte) + 1}, kolom ${index % breedte + 1}`);
     knop.addEventListener('focus', () => verplaatsFocus(index));
-    knop.addEventListener('click', () => kiesLetter(index));
+    knop.addEventListener('click', event => {
+      // Een pointerselectie is al verwerkt bij pointerup. Toetsen blijven via click werken.
+      if (!onderdrukKlik || event.detail === 0) kiesLetter(index);
+    });
     bord.append(knop);
     return knop;
   });
+
+  bord.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || veeg) return;
+    onderdrukKlik = false;
+    if (gevonden.size === aanwijzingen.length) return;
+    const vak = rastervakVan(event.target);
+    if (vak < 0) return;
+
+    veeg = { id: event.pointerId, begin: vak, eind: vak, x: event.clientX, y: event.clientY, gesleept: false };
+    bord.setPointerCapture(event.pointerId);
+  });
+
+  bord.addEventListener('pointermove', event => {
+    if (event.pointerId !== veeg?.id) return;
+    werkVeegBij(event, rastervakVan(document.elementFromPoint(event.clientX, event.clientY)));
+  });
+
+  bord.addEventListener('pointerup', event => {
+    if (event.pointerId !== veeg?.id) return;
+    const vak = rastervakVan(document.elementFromPoint(event.clientX, event.clientY));
+    werkVeegBij(event, vak);
+    const { begin, eind, gesleept } = veeg;
+    veeg = null;
+    onderdrukKlik = true;
+
+    if (!gesleept) {
+      if (vak === begin) kiesLetter(begin);
+      return;
+    }
+
+    const { left, right, top, bottom } = bord.getBoundingClientRect();
+    const binnen = event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom;
+    toonSelectie([]);
+    if (binnen && begin !== eind) probeerWoord(begin, eind);
+    else status.textContent = zoekInstructie;
+  });
+
+  function annuleerVeeg(event) {
+    if (event.pointerId !== veeg?.id) return;
+    if (veeg.gesleept) {
+      toonSelectie([]);
+      status.textContent = zoekInstructie;
+    }
+    veeg = null;
+    onderdrukKlik = true;
+  }
+
+  bord.addEventListener('pointercancel', annuleerVeeg);
+  bord.addEventListener('lostpointercapture', annuleerVeeg);
 
   const pijlen = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   bord.addEventListener('keydown', event => {
@@ -159,7 +254,8 @@ function startSpel(puzzel) {
     }
   });
   verplaatsFocus(knoppenLetters.findIndex(Boolean));
-  status.textContent = 'Kies de eerste letter van een zoekwoord.';
+  bord.classList.add('zoeken');
+  status.textContent = zoekInstructie;
   toonRaadsels();
   document.querySelector('#speelveld').hidden = false;
 }

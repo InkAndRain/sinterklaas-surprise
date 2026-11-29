@@ -5,16 +5,16 @@ const RICHTINGEN = [
 
 // Startkolom, startrij en richting, met coördinaten vanaf nul.
 const PROEFRASTER = {
-  TANDENBORSTEL: [5, 12, 0, -1],
-  VOUWWAGEN: [4, 8, 0, -1],
-  SLINGERS: [3, 7, 0, -1],
-  SLAAPZAK: [0, 8, 0, -1],
-  LUCHTBED: [6, 8, 0, -1],
-  HARINGEN: [1, 1, 0, 1],
-  KNUFFEL: [2, 6, 0, -1],
-  CAMPING: [6, 11, -1, 0],
-  LAMPJE: [6, 12, -1, -1],
-  HAMER: [0, 12, 1, 0],
+  TANDENBORSTEL: [6, 0, 0, 1],
+  VOUWWAGEN: [4, 9, 0, -1],
+  SLINGERS: [0, 7, 0, -1],
+  SLAAPZAK: [5, 1, 0, 1],
+  LUCHTBED: [3, 1, 0, 1],
+  HARINGEN: [2, 2, 0, 1],
+  KNUFFEL: [0, 12, 1, 0],
+  CAMPING: [1, 0, 0, 1],
+  LAMPJE: [5, 10, -1, 0],
+  HAMER: [5, 11, -1, -1],
 };
 
 function rasterletters(tekst) {
