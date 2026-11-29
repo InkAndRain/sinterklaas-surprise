@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#241632">
   <title>De woordzoeker van Sint</title>
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
   <script defer src="raadsels.js"></script>
   <script defer src="puzzel.js?v=2"></script>
-  <script defer src="spel.js?v=2"></script>
+  <script defer src="spel.js?v=3"></script>
 </head>
 <body>
   <main class="pagina">
@@ -25,7 +25,9 @@
           <span class="teller" id="teller"></span>
         </div>
         <p class="status" id="status" role="status"></p>
-        <div class="raster" id="raster" role="group" aria-label="Letterraster"></div>
+        <div class="raster" id="raster" role="group" aria-label="Letterraster">
+          <svg class="woordstrepen" aria-hidden="true" focusable="false"></svg>
+        </div>
         <div class="slot" id="slot" hidden>
           <h3>De geheime zin</h3>
           <output id="slotzin" aria-label="Geheime zin" aria-live="off"></output>

@@ -1,6 +1,7 @@
 function startSpel(puzzel) {
   const { breedte, cellen, plaatsingen, slotvakken, aanwijzingen } = puzzel;
   const bord = document.querySelector('#raster');
+  const strepen = bord.querySelector('.woordstrepen');
   const status = document.querySelector('#status');
   const teller = document.querySelector('#teller');
   const slot = document.querySelector('#slot');
@@ -69,6 +70,32 @@ function startSpel(puzzel) {
     selectie = pad;
   }
 
+  function tekenWoordstrepen() {
+    const raster = strepen.getBoundingClientRect();
+    const lijnen = [];
+    for (const woord of gevonden) {
+      const pad = plaatsingen[woord];
+      const begin = knoppenLetters[pad[0]].getBoundingClientRect();
+      const eind = knoppenLetters[pad.at(-1)].getBoundingClientRect();
+      const x = begin.left + begin.width / 2 - raster.left;
+      const y = begin.top + begin.height / 2 - raster.top;
+      const dx = eind.left + eind.width / 2 - raster.left - x;
+      const dy = eind.top + eind.height / 2 - raster.top - y;
+      const lengte = Math.hypot(dx, dy);
+      if (lengte === 0) continue;
+
+      // Laat de lijn bij beide eindletters net voorbij het midden komen.
+      const uitloop = 9 / lengte;
+      const lijn = document.createElementNS(strepen.namespaceURI, 'line');
+      lijn.setAttribute('x1', x - dx * uitloop);
+      lijn.setAttribute('y1', y - dy * uitloop);
+      lijn.setAttribute('x2', x + dx * (1 + uitloop));
+      lijn.setAttribute('y2', y + dy * (1 + uitloop));
+      lijnen.push(lijn);
+    }
+    strepen.replaceChildren(...lijnen);
+  }
+
   function kiesLetter(index) {
     if (gelezen === slotvakken.length) return;
 
@@ -120,7 +147,7 @@ function startSpel(puzzel) {
     }
 
     gevonden.add(woord);
-    plaatsingen[woord].forEach(vak => knoppenLetters[vak].classList.add('gevonden-letter'));
+    tekenWoordstrepen();
     if (actiefRaadsel === aanwijzingen.findIndex(aanwijzing => aanwijzing.woord === woord)) {
       actiefRaadsel = aanwijzingen.findIndex(aanwijzing => !gevonden.has(aanwijzing.woord));
     }
@@ -173,10 +200,13 @@ function startSpel(puzzel) {
       return null;
     }
     const knop = document.createElement('button');
+    const tekst = document.createElement('span');
     knop.type = 'button';
     knop.className = 'letter';
     knop.tabIndex = -1;
-    knop.textContent = letter;
+    tekst.className = 'lettertekst';
+    tekst.textContent = letter;
+    knop.append(tekst);
     knop.setAttribute('aria-label', `${letter}, rij ${Math.floor(index / breedte) + 1}, kolom ${index % breedte + 1}`);
     knop.addEventListener('focus', () => verplaatsFocus(index));
     knop.addEventListener('click', event => {
@@ -255,6 +285,7 @@ function startSpel(puzzel) {
   });
   verplaatsFocus(knoppenLetters.findIndex(Boolean));
   bord.classList.add('zoeken');
+  new ResizeObserver(tekenWoordstrepen).observe(bord);
   status.textContent = zoekInstructie;
   toonRaadsels();
   document.querySelector('#speelveld').hidden = false;
