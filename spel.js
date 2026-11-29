@@ -1,0 +1,173 @@
+function startSpel(puzzel) {
+  const { breedte, cellen, plaatsingen, slotvakken, aanwijzingen } = puzzel;
+  const bord = document.querySelector('#raster');
+  const status = document.querySelector('#status');
+  const teller = document.querySelector('#teller');
+  const slot = document.querySelector('#slot');
+  const slotzin = document.querySelector('#slotzin');
+  const huidigeTekst = document.querySelector('#huidig-raadsel');
+  const lijst = document.querySelector('#raadselknoppen');
+  const woordenPerPad = new Map(Object.entries(plaatsingen).map(([woord, pad]) => [eindpunten(pad), woord]));
+  const gevonden = new Set();
+  const zin = SLOTZIN.trim().toUpperCase().replace(/[\s-]+/g, ' ');
+  let beginvak = null;
+  let actiefRaadsel = 0;
+  let gelezen = 0;
+  let focusvak = null;
+
+  const knoppenRaadsels = aanwijzingen.map(({ raadsel }, index) => {
+    const item = document.createElement('li');
+    const knop = document.createElement('button');
+    const nummer = document.createElement('span');
+    const tekst = document.createElement('span');
+    knop.type = 'button';
+    knop.className = 'raadselknop';
+    knop.setAttribute('aria-label', `Raadsel ${index + 1}. ${raadsel}`);
+    nummer.className = 'raadselnummer';
+    nummer.textContent = index + 1;
+    nummer.setAttribute('aria-hidden', 'true');
+    tekst.className = 'raadseltekst';
+    tekst.textContent = raadsel;
+    knop.append(nummer, tekst);
+    knop.addEventListener('click', () => {
+      actiefRaadsel = index;
+      toonRaadsels();
+    });
+    item.append(knop);
+    lijst.append(item);
+    return knop;
+  });
+
+  function toonRaadsels() {
+    knoppenRaadsels.forEach((knop, index) => {
+      const { woord, raadsel } = aanwijzingen[index];
+      const klaar = gevonden.has(woord);
+      knop.classList.toggle('gevonden-raadsel', klaar);
+      knop.setAttribute('aria-pressed', String(index === actiefRaadsel));
+      knop.setAttribute('aria-label', `Raadsel ${index + 1}${klaar ? ', gevonden' : ''}. ${raadsel}`);
+    });
+    const aanwijzing = aanwijzingen[actiefRaadsel];
+    huidigeTekst.textContent = aanwijzing?.raadsel ?? 'Alle raadsels zijn opgelost.';
+    huidigeTekst.classList.toggle('gevonden-raadsel', gevonden.has(aanwijzing?.woord));
+    teller.textContent = `${gevonden.size} van ${aanwijzingen.length} gevonden`;
+  }
+
+  function verplaatsFocus(index, richt = false) {
+    if (focusvak !== null) knoppenLetters[focusvak].tabIndex = -1;
+    focusvak = index;
+    knoppenLetters[index].tabIndex = 0;
+    if (richt) knoppenLetters[index].focus();
+  }
+
+  function kiesLetter(index) {
+    if (gelezen === slotvakken.length) return;
+
+    if (gevonden.size === aanwijzingen.length) {
+      if (index !== slotvakken[gelezen]) return;
+      knoppenLetters[index].classList.add('gelezen');
+      gelezen++;
+      let aantal = 0;
+      const tekst = Array.from(zin, letter => {
+        if (letter === ' ') return letter;
+        return ++aantal <= gelezen ? letter : '·';
+      }).join('');
+      slotzin.textContent = tekst;
+      if (gelezen === slotvakken.length) {
+        status.textContent = `De geheime zin is gevonden. ${zin}.`;
+        slot.classList.add('opgelost');
+      } else {
+        status.textContent = `${gelezen} van ${slotvakken.length} losse letters aangetikt.`;
+      }
+      return;
+    }
+
+    if (beginvak === null) {
+      beginvak = index;
+      knoppenLetters[index].classList.add('gekozen');
+      status.textContent = 'Tik nu op de andere eindletter van het woord.';
+      return;
+    }
+
+    const eerste = beginvak;
+    knoppenLetters[eerste].classList.remove('gekozen');
+    beginvak = null;
+    if (eerste === index) {
+      status.textContent = 'Kies de eerste letter van een zoekwoord.';
+      return;
+    }
+    const woord = woordenPerPad.get(eindpunten([eerste, index]));
+    if (gevonden.has(woord)) {
+      status.textContent = 'Dit woord heb je al gevonden.';
+      return;
+    }
+    if (!woord) {
+      status.textContent = 'Probeer opnieuw. Tik eerst op een beginletter.';
+      return;
+    }
+
+    gevonden.add(woord);
+    plaatsingen[woord].forEach(vak => knoppenLetters[vak].classList.add('gevonden-letter'));
+    if (actiefRaadsel === aanwijzingen.findIndex(aanwijzing => aanwijzing.woord === woord)) {
+      actiefRaadsel = aanwijzingen.findIndex(aanwijzing => !gevonden.has(aanwijzing.woord));
+    }
+    if (gevonden.size === aanwijzingen.length) {
+      actiefRaadsel = -1;
+      slot.hidden = false;
+      slotzin.textContent = zin.replace(/\S/g, '·');
+      status.textContent = 'Tik de overgebleven letters één voor één aan, van links naar rechts en rij voor rij.';
+    } else {
+      status.textContent = 'Goed gevonden. Kies de eerste letter van een volgend woord.';
+    }
+    toonRaadsels();
+  }
+
+  bord.style.setProperty('--kolommen', breedte);
+  const knoppenLetters = cellen.map((letter, index) => {
+    if (!letter) {
+      const leeg = document.createElement('span');
+      leeg.setAttribute('aria-hidden', 'true');
+      bord.append(leeg);
+      return null;
+    }
+    const knop = document.createElement('button');
+    knop.type = 'button';
+    knop.className = 'letter';
+    knop.tabIndex = -1;
+    knop.textContent = letter;
+    knop.setAttribute('aria-label', `${letter}, rij ${Math.floor(index / breedte) + 1}, kolom ${index % breedte + 1}`);
+    knop.addEventListener('focus', () => verplaatsFocus(index));
+    knop.addEventListener('click', () => kiesLetter(index));
+    bord.append(knop);
+    return knop;
+  });
+
+  const pijlen = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  bord.addEventListener('keydown', event => {
+    if (!Object.hasOwn(pijlen, event.key) || focusvak === null) return;
+    event.preventDefault();
+    const [dx, dy] = pijlen[event.key];
+    let kolom = focusvak % breedte + dx;
+    let rij = Math.floor(focusvak / breedte) + dy;
+    while (kolom >= 0 && kolom < breedte && rij >= 0 && rij * breedte + kolom < knoppenLetters.length) {
+      const vak = rij * breedte + kolom;
+      if (knoppenLetters[vak]) {
+        verplaatsFocus(vak, true);
+        return;
+      }
+      kolom += dx;
+      rij += dy;
+    }
+  });
+  verplaatsFocus(knoppenLetters.findIndex(Boolean));
+  status.textContent = 'Kies de eerste letter van een zoekwoord.';
+  toonRaadsels();
+  document.querySelector('#speelveld').hidden = false;
+}
+
+try {
+  startSpel(maakPuzzel(RAADSELS, SLOTZIN));
+} catch (error) {
+  const fout = document.querySelector('#fout');
+  fout.textContent = `De woordzoeker kan niet worden geladen. ${error.message}`;
+  fout.hidden = false;
+}
